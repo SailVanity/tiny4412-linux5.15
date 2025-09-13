@@ -1366,4 +1366,11 @@ config TOUCHSCREEN_ZINITIX
 	  To compile this driver as a module, choose M here: the
 	  module will be called zinitix.
 
+config TOUCHSCREEN_TINY4412_1WIRE
+        tristate "Tiny4412 1wire touchscreen"
+        help
+          Say Y here to support touchscreen for tiny4412.
+
+          If unsure, say N.
+
 endif

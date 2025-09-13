@@ -26,7 +26,7 @@
 		reg = <0x40000000 0x40000000>;
 	};
 	
-
+	
 
 	leds {
 		compatible = "gpio-leds";
@@ -93,7 +93,35 @@
                     initial-mode = <1>;
                     status = "okay";
             };
+
+	
+	backlight{
+			compatible = "tiny4412,onewire_backlight";
+			reg = <0x139D0000 0x1000>;
+			pinctrl-names = "backlight_in", "backlight_out";
+			pinctrl-0 = <&backlight_in>;
+			pinctrl-1 = <&backlight_out>;
+			tiny4412,backlight = <&gpx1 2 GPIO_ACTIVE_HIGH>;
+			clock-names = "timers";
+			clocks = <&clock CLK_PWM>;
+			interrupts = <GIC_SPI 40 IRQ_TYPE_LEVEL_HIGH>;
+	};
+
+	
+
+	fixed-rate-clocks {
+		xxti {
+			compatible = "samsung,clock-xxti";
+			clock-frequency = <0>;
+		};
+
+		xusbxti {
+			compatible = "samsung,clock-xusbxti";
+			clock-frequency = <24000000>;
+		};
+	};
 };
+
 
 
 
@@ -119,6 +147,30 @@
 	#address-cells = <1>;
 	#size-cells = <0>;
 	status = "okay";
+	samsung,invert-vclk;
+	display-timings {
+		native-mode = <&timing0>;
+		timing0: timing {
+            clock-frequency = <33300000>;  // 33.3MHz典型值
+            hactive = <800>;               // 水平有效像素
+            vactive = <480>;               // 垂直有效像素
+            
+            // 水平时序参数
+            hfront-porch = <103>;          // 水平前沿
+            hback-porch = <46>;            // 水平后沿
+            hsync-len = <40>;              // 水平同步脉冲宽度
+            
+            // 垂直时序参数
+            vfront-porch = <47>;           // 垂直前沿
+            vback-porch = <23>;            // 垂直后沿
+            vsync-len = <20>;              // 垂直同步脉冲宽度
+            
+            // 同步信号极性配置（可能需要调整）
+            hsync-active = <1>;            // 水平同步高有效
+            vsync-active = <1>;            // 垂直同步高有效
+            de-active = <0>;               // 数据使能低有效
+        };
+	};
 
 	port@3 {
 		reg = <3>;
@@ -173,3 +225,19 @@
       status = "okay";
     };
 };
+
+&pinctrl_1 {
+        backlight_out: backlight_out{
+                samsung,pins = "gpx1-2";
+                samsung,pin-function = <1>;
+                samsung,pin-pud = <0>;
+                samsung,pin-drv = <0>;
+        };
+         backlight_in: backlight_in{
+                samsung,pins = "gpx1-2";
+                samsung,pin-function = <0>;
+                samsung,pin-pud = <0>;
+                samsung,pin-drv = <0>;
+        };
+};
+
