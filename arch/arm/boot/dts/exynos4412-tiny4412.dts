@@ -18,15 +18,13 @@
 
 	chosen {
 		stdout-path = &serial_0;
-		bootargs = "console=ttySAC0,115200n8 earlyprintk";
+		bootargs = "console=ttySAC0,115200n8 earlyprintk drm.edid_firmware=HDMI-A-1:edid/1080p.bin video=HDMI-A-1:1920x1080@60D";
 	};
 
 	memory@40000000 {
 		device_type = "memory";
 		reg = <0x40000000 0x40000000>;
 	};
-	
-	
 
 	leds {
 		compatible = "gpio-leds";
@@ -120,6 +118,37 @@
 			clock-frequency = <24000000>;
 		};
 	};
+
+	/* HDMI核心供电 */
+    vdd_hdmi_reg: regulator-hdmi-vdd {
+        compatible = "regulator-fixed";
+        regulator-name = "HDMI_VDD";
+        regulator-min-microvolt = <3300000>;
+        regulator-max-microvolt = <3300000>;
+        /* 根据实际电路：GPIO使能引脚示例，若无则删除gpio与enable-active-high */
+        gpio = <&gpx1 0 GPIO_ACTIVE_HIGH>;
+        enable-active-high;
+    };
+
+    /* HDMI振荡器供电（常与核心供电共用一路） */
+    vdd_hdmi_osc_reg: regulator-hdmi-osc {
+        compatible = "regulator-fixed";
+        regulator-name = "HDMI_VDD_OSC";
+        regulator-min-microvolt = <3300000>;
+        regulator-max-microvolt = <3300000>;
+        /* 如果硬件上没有独立控制，直接连接到核心供电 */
+        vin-supply = <&vdd_hdmi_reg>;
+    };
+
+    /* HDMI PLL供电 */
+    vdd_hdmi_pll_reg: regulator-hdmi-pll {
+        compatible = "regulator-fixed";
+        regulator-name = "HDMI_VDD_PLL";
+        regulator-min-microvolt = <3300000>;
+        regulator-max-microvolt = <3300000>;
+        vin-supply = <&vdd_hdmi_reg>;
+    };
+
 };
 
 
@@ -146,7 +175,7 @@
 	pinctrl-names = "default";
 	#address-cells = <1>;
 	#size-cells = <0>;
-	status = "okay";
+	status = "disabled";
 	samsung,invert-vclk;
 	display-timings {
 		native-mode = <&timing0>;
@@ -170,15 +199,25 @@
             vsync-active = <1>;            // 垂直同步高有效
             de-active = <0>;               // 数据使能低有效
         };
+
 	};
 
 	port@3 {
 		reg = <3>;
-		lcdc_output: endpoint {
+		lcdc_output: endpoint@0 {
 			remote-endpoint = <&panel_input>;
 		};
+
+
 	};
+
+
 };
+
+
+
+
+
 
 &rtc {
 	status = "okay";
@@ -194,6 +233,8 @@
 };
 
 &serial_0 {
+	dmas;
+	dma-names;
 	status = "okay";
 };
 
@@ -206,6 +247,21 @@
 };
 
 &serial_3 {
+	status = "okay";
+};
+
+&spi_0{
+
+	status = "okay";
+};
+
+&spi_1{
+
+	status = "okay";
+};
+
+&spi_2{
+
 	status = "okay";
 };
 
@@ -226,6 +282,16 @@
     };
 };
 
+&pinctrl_0 {   /* Alive 域，地址 0x11400000 */
+    i2c7_bus: i2c7-bus {
+        samsung,pins = "gpd0-2", "gpd0-3";
+        samsung,pin-function = <EXYNOS_PIN_FUNC_3>;  /* ALT3 = I2C7 */
+        samsung,pin-pud = <EXYNOS_PIN_PULL_UP>;
+        samsung,pin-drv = <EXYNOS4_PIN_DRV_LV1>;
+    };
+
+};
+
 &pinctrl_1 {
         backlight_out: backlight_out{
                 samsung,pins = "gpx1-2";
@@ -239,5 +305,64 @@
                 samsung,pin-pud = <0>;
                 samsung,pin-drv = <0>;
         };
+
 };
 
+&i2c_7 {
+    status = "okay";
+    pinctrl-names = "default";
+    pinctrl-0 = <&i2c7_bus>;
+    /* 频率可选，如果 -110 频繁可降低至 50000 */
+    /* clock-frequency = <50000>; */
+};
+
+&i2c_8 {
+    status = "okay";
+};
+
+&hdmi {
+    status = "okay";
+
+    vdd-supply = <&vdd_hdmi_reg>;
+    vdd_osc-supply = <&vdd_hdmi_osc_reg>;
+    vdd_pll-supply = <&vdd_hdmi_pll_reg>;
+
+    /* HPD 使用 XEINT31 (GPX3-7) */
+    hpd-gpios = <&gpx3 7 GPIO_ACTIVE_HIGH>;
+    interrupt-parent = <&gpx3>;
+    interrupts = <7 IRQ_TYPE_LEVEL_HIGH>;
+
+    /* ★★★ 关键：必须指定 DDC 为 I2C7 ★★★ */
+    ddc = <&i2c_7>;
+
+    /* 如果 EDID 读取失败，就使用这个强制时序（1080p） */
+    display-timings {
+        timing_1080p: timing@0 {
+            clock-frequency = <148500000>;
+            hactive = <1920>;
+            vactive = <1080>;
+            hfront-porch = <88>;
+            hsync-len = <44>;
+            hback-porch = <148>;
+            vfront-porch = <4>;
+            vsync-len = <5>;
+            vback-porch = <36>;
+        };
+    };
+
+    port {
+        hdmi_in: endpoint {
+            remote-endpoint = <&mixer_out>;
+        };
+    };
+};
+
+/* Mixer 保持不变 */
+&mixer {
+    status = "okay";
+    port {
+        mixer_out: endpoint {
+            remote-endpoint = <&hdmi_in>;
+        };
+    };
+};
